@@ -1,0 +1,45 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0'
+      - name: Build installable APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK and prepare release
+        run: |
+          mkdir -p Output
+          cp android/app/build/outputs/apk/debug/app-debug.apk Output/Munir_Rahmans_PET_Android.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs Output/Munir_Rahmans_PET_Android.apk
+          (cd Output && sha256sum Munir_Rahmans_PET_Android.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Munir-Rahmans-PET-Android
+          path: Output/*
+          if-no-files-found: error
+      - name: Publish downloadable APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-v2.0-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" Output/Munir_Rahmans_PET_Android.apk Output/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Munir Rahman's PET Android 2.0 — Build ${GITHUB_RUN_NUMBER}" --notes "Personal testing build (debug-signed). Enable Appear on top to use the overlay. Android device behavior has not been verified by CI. Signing keys may differ between builds."
