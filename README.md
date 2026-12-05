@@ -1,5 +1,7 @@
 # Munir Rahman's PET
 
-Cat and butterfly companion for Android and iOS. Android supports an opt-in floating overlay. iOS supports Home Screen widgets, not overlays over other apps.
+Android and iOS cat/butterfly companion. Android uses an opt-in floating overlay; iOS uses widgets, not floating overlays. The app does not track touches in other apps.
 
-Builds: see Actions and Releases. Android CI builds are personal-testing APKs; iOS device installation requires Apple signing.
+Android APK: see Releases after a successful GitHub Actions build. CI builds are debug-signed for personal testing. Enable Appear on top to use the overlay. iOS requires Apple signing and provisioning.
+
+Developer: Eng.Munir Rahman. This is a public source repository; no signing keys are included.
