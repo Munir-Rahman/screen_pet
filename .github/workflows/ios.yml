@@ -1,0 +1,36 @@
+name: Build iOS Simulator
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          python3 -m venv .venv
+          .venv/bin/python -m pip install Pillow
+          .venv/bin/python prepare_assets.py
+          xcodegen generate
+      - name: Compile app and widgets for simulator
+        working-directory: ios
+        run: |
+          xcodebuild -project MunirRahmansPET.xcodeproj -scheme PET -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Package simulator app (not installable on an iPhone)
+        working-directory: ios
+        run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/PET.app PET-iOS-Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PET-iOS-Simulator
+          path: ios/PET-iOS-Simulator.zip
+          if-no-files-found: error
