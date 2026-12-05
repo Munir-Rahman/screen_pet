@@ -1,0 +1,51 @@
+name: Build iPhone IPA (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-device.yml'
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          python3 -m venv .venv
+          .venv/bin/python -m pip install Pillow
+          .venv/bin/python prepare_assets.py
+          xcodegen generate
+      - name: Compile for physical iPhone (not simulator)
+        working-directory: ios
+        run: |
+          xcodebuild -project MunirRahmansPET.xcodeproj -scheme PET -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Verify device executable and package unsigned IPA
+        working-directory: ios
+        run: |
+          APP=build/Build/Products/Release-iphoneos/PET.app
+          test -f "$APP/PET"
+          test -d "$APP/PlugIns/PETWidgets.appex"
+          xcrun vtool -show-build "$APP/PET"
+          xcrun vtool -show-build "$APP/PlugIns/PETWidgets.appex/PETWidgets"
+          mkdir -p Output/Payload
+          ditto "$APP" Output/Payload/PET.app
+          cd Output
+          zip -qry Munir_Rahmans_PET_iPhone_UNSIGNED.ipa Payload
+          unzip -t Munir_Rahmans_PET_iPhone_UNSIGNED.ipa
+          shasum -a 256 Munir_Rahmans_PET_iPhone_UNSIGNED.ipa > SHA256SUMS.txt
+          printf '%s\n' 'UNSIGNED physical iPhone build. Not directly installable. Requires Apple-compatible signing and provisioning for both the app and widget extension. iOS 17+. Not tested on a physical device.' > README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PET-iPhone-Unsigned-IPA
+          path: |
+            ios/Output/*.ipa
+            ios/Output/SHA256SUMS.txt
+            ios/Output/README.txt
+          if-no-files-found: error
